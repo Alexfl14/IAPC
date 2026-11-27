@@ -1,0 +1,182 @@
+{
+  "info": {
+    "name": "IAPC RAG - ingestion, filters, reranker",
+    "description": "Requests for Story 2 (internet ingestion), Story 3 (safe metadata filters) and Story 4 (reranker). Start the stack first (start-all.cmd). Variable baseUrl defaults to the nginx entry point. Filter syntax: filter=field:operator:value (repeat the parameter for several conditions), logic=and|or, 'in' takes comma-separated values. Valid fields: doc_id, source, source_url, checksum (eq, ne, in) and version, page, chunk_index (eq, ne, gt, gte, lt, lte, in).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8088/api" },
+    { "key": "docA", "value": "11_Sage-Taiyi_A_Metacognitive_Architecture_for_Scient" },
+    { "key": "docB", "value": "9_LogCDM_Interpretable_Log_Anomaly_Detection_via_Beh" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('backend is UP', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"
+      ] } }]
+    },
+    {
+      "name": "S2 - Ingest configured internet sources (one is broken on purpose)",
+      "request": { "method": "POST", "url": "{{baseUrl}}/ingestion/internet" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('batch finished although a source failed', function () {",
+        "  pm.response.to.have.status(200);",
+        "  var r = pm.response.json();",
+        "  pm.expect(r.failed).to.be.at.least(1);",
+        "  pm.expect(r.succeeded).to.be.at.least(1);",
+        "  pm.expect(r.results.length).to.eql(r.total);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "S2 - Ingest one web page",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/ingestion/url",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"type\": \"web\", \"url\": \"https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html\"}" }
+      }
+    },
+    {
+      "name": "S2 - Ingest one remote PDF",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/ingestion/url",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"type\": \"pdf\", \"url\": \"https://arxiv.org/pdf/1706.03762\"}" }
+      }
+    },
+    {
+      "name": "S2 - Ingest a third-party repo's docs",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/ingestion/url",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"type\": \"repo\", \"url\": \"https://github.com/ollama/ollama\", \"path\": \"docs\"}" }
+      }
+    },
+    {
+      "name": "S3 - No filter (null filter = standard flow)",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=log anomaly detection&topK=5", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "log anomaly detection" }, { "key": "topK", "value": "5" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('unfiltered search works', function () { pm.response.to.have.status(200); var r = pm.response.json(); pm.expect(r.filtered).to.eql(false); });"
+      ] } }]
+    },
+    {
+      "name": "S3 - Single filter: doc_id eq",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=coverage and lookahead&filter=doc_id:eq:{{docA}}", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "coverage and lookahead" }, { "key": "filter", "value": "doc_id:eq:{{docA}}" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('only the requested document is returned', function () {",
+        "  pm.response.to.have.status(200);",
+        "  var r = pm.response.json();",
+        "  pm.expect(r.filtered).to.eql(true);",
+        "  r.hits.forEach(function (h) { pm.expect(h.docId).to.eql(pm.variables.get('docA')); });",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "S3 - Multi-variable AND: doc_id eq + page lte 5",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=results&filter=doc_id:eq:{{docA}}&filter=page:lte:5&logic=and", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "results" }, { "key": "filter", "value": "doc_id:eq:{{docA}}" }, { "key": "filter", "value": "page:lte:5" }, { "key": "logic", "value": "and" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('both conditions hold for every hit', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.response.json().hits.forEach(function (h) { pm.expect(h.docId).to.eql(pm.variables.get('docA')); pm.expect(h.page).to.be.at.most(5); });",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "S3 - Multi-variable OR: two documents",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=method&filter=doc_id:eq:{{docA}}&filter=doc_id:eq:{{docB}}&logic=or&topK=10", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "method" }, { "key": "filter", "value": "doc_id:eq:{{docA}}" }, { "key": "filter", "value": "doc_id:eq:{{docB}}" }, { "key": "logic", "value": "or" }, { "key": "topK", "value": "10" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('hits come from either document only', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.response.json().hits.forEach(function (h) { pm.expect([pm.variables.get('docA'), pm.variables.get('docB')]).to.include(h.docId); });",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "S3 - IN operator: pages 1,2,3",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=introduction&filter=page:in:1,2,3", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "introduction" }, { "key": "filter", "value": "page:in:1,2,3" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('only pages 1-3', function () { pm.response.to.have.status(200); pm.response.json().hits.forEach(function (h) { pm.expect([1,2,3]).to.include(h.page); }); });"
+      ] } }]
+    },
+    {
+      "name": "S3 - Internet source: source_url eq",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=retrieval augmented generation&filter=source_url:eq:https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "retrieval augmented generation" }, { "key": "filter", "value": "source_url:eq:https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html" } ] } }
+    },
+    {
+      "name": "S3 - INVALID: unknown field -> 400",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=x&filter=password:eq:x", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "x" }, { "key": "filter", "value": "password:eq:x" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('400 with the list of valid fields', function () {",
+        "  pm.response.to.have.status(400);",
+        "  var r = pm.response.json();",
+        "  pm.expect(r.validFields).to.have.property('doc_id');",
+        "  pm.expect(r.validFields).to.have.property('page');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "S3 - INVALID: operator not allowed for the field -> 400",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=x&filter=doc_id:gt:abc", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "x" }, { "key": "filter", "value": "doc_id:gt:abc" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('400', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().validFields).to.exist; });"
+      ] } }]
+    },
+    {
+      "name": "S3 - INVALID: raw expression string -> 400 (never reaches the vector database)",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=x&filter=page > 3 || source == 'x'", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "x" }, { "key": "filter", "value": "page > 3 || source == 'x'" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('400', function () { pm.response.to.have.status(400); });"
+      ] } }]
+    },
+    {
+      "name": "S3 - INVALID: non-numeric page -> 400",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=x&filter=page:eq:abc", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "x" }, { "key": "filter", "value": "page:eq:abc" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('400', function () { pm.response.to.have.status(400); });"
+      ] } }]
+    },
+    {
+      "name": "S4 - Search without reranking (vector order)",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=log anomaly detection&rerank=false", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "log anomaly detection" }, { "key": "rerank", "value": "false" } ] } }
+    },
+    {
+      "name": "S4 - Search with reranking (top 20 -> top 5)",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/search?query=log anomaly detection&rerank=true", "host": ["{{baseUrl}}"], "path": ["search"], "query": [
+        { "key": "query", "value": "log anomaly detection" }, { "key": "rerank", "value": "true" } ] } }
+    },
+    {
+      "name": "S4 - Evaluate the reranker on the golden set (MRR, recall@k, latency)",
+      "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/eval/rerank?k=5", "host": ["{{baseUrl}}"], "path": ["eval", "rerank"], "query": [ { "key": "k", "value": "5" } ] } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('metrics are reported', function () {",
+        "  pm.response.to.have.status(200);",
+        "  var r = pm.response.json();",
+        "  pm.expect(r).to.have.property('baselineMrr');",
+        "  pm.expect(r).to.have.property('rerankedMrr');",
+        "  pm.expect(r).to.have.property('avgRerankMillisPerQuery');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Verify a claim with a filter",
+      "request": {
+        "method": "POST", "url": { "raw": "{{baseUrl}}/verify?filter=doc_id:eq:{{docA}}", "host": ["{{baseUrl}}"], "path": ["verify"], "query": [ { "key": "filter", "value": "doc_id:eq:{{docA}}" } ] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"claim\": \"Sage-Taiyi is a metacognitive architecture for scientific work.\"}" }
+      }
+    }
+  ]
+}
