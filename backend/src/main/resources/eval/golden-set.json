@@ -1,0 +1,17 @@
+[
+  {"question": "What is HiVe-Mem and how does it interleave horizontal memory expansion?", "expectedDocId": "1_HiVe-Mem_Interleaving_Horizontal_Memory_Expansion_"},
+  {"question": "How do shortcuts in verifiable reinforcement learning rewards lead to misalignment?", "expectedDocId": "2_Shortcuts_and_Boundaries_Verifiable_RL_Misalignmen"},
+  {"question": "What prescience issues arise in the human construction of programs?", "expectedDocId": "3_Programming_Prescience_Issues_in_Human_Constructio"},
+  {"question": "How does MaxIM build maximally informative incremental summaries?", "expectedDocId": "4_MaxIM_Maximally_Informative_Incremental_Summarizat"},
+  {"question": "What is the LUCQUE lung cancer screening dataset from Quebec?", "expectedDocId": "5_LUCQUE_A_lung_cancer_screening_dataset_from_Québec"},
+  {"question": "How can knowledge be acquired automatically for disaster response?", "expectedDocId": "6_Automated_Knowledge_Acquisition_Pipeline_for_Disas"},
+  {"question": "How does 2D Gum-Net do unsupervised dense elastic image registration?", "expectedDocId": "7_2D_Gum-Net_Unsupervised_Dense_Elastic_Image_Regist"},
+  {"question": "How can forgotten agent capabilities be recovered with Agentic-OPD?", "expectedDocId": "8_Agentic-OPD_Recovering_Forgotten_Agent_Capabilitie"},
+  {"question": "How does LogCDM make log anomaly detection interpretable?", "expectedDocId": "9_LogCDM_Interpretable_Log_Anomaly_Detection_via_Beh"},
+  {"question": "How does PORT optimize preferences with robust token-level training?", "expectedDocId": "10_PORT_Preference_Optimization_via_Robust_Token-Leve"},
+  {"question": "Which method reaches Coverage 40.7 and Lookahead 38.6 and beats the strongest baseline?", "expectedDocId": "11_Sage-Taiyi_A_Metacognitive_Architecture_for_Scient"},
+  {"question": "How does temporal neuro-symbolic reasoning work in DeepChronos?", "expectedDocId": "12_DeepChronos_Temporal_Neuro-Symbolic_Reasoning_for_"},
+  {"question": "Can LLMs help people navigate diverse narratives, and what is the narrative gap?", "expectedDocId": "13_The_Narrative_Gap_Can_LLMs_Help_Us_Navigate_Divers"},
+  {"question": "How can world models be learned through S-information?", "expectedDocId": "14_Σ-LeWM_Learning_World_Models_via_S-Information_for"},
+  {"question": "How is safe reinforcement learning applied to multi-turn clinical dialogue?", "expectedDocId": "15_Safe_Reinforcement_Learning_for_Multi-Turn_Clinica"}
+]
