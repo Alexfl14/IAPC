@@ -1,0 +1,87 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: rag-backend
+  ai:
+    ollama:
+      base-url: ${SPRING_AI_OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${OLLAMA_CHAT_MODEL:llama3.2:3b}
+          temperature: 0.1
+      embedding:
+        options:
+          model: ${OLLAMA_EMBED_MODEL:nomic-embed-text}
+    vectorstore:
+      qdrant:
+        host: ${SPRING_AI_VECTORSTORE_QDRANT_HOST:localhost}
+        port: ${SPRING_AI_VECTORSTORE_QDRANT_PORT:6334}
+        collection-name: ${SPRING_AI_VECTORSTORE_QDRANT_COLLECTION:fake_news_rag}
+        initialize-schema: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}:${random.value}
+
+app:
+  rag:
+    force-rebuild: false
+    top-k: 5
+    similarity-threshold: 0.3
+    qdrant-rest-url: ${APP_RAG_QDRANT_REST_URL:http://localhost:6333}
+    chunk:
+      size: 600        # tokens, override with APP_RAG_CHUNK_SIZE
+      overlap: 100     # characters, override with APP_RAG_CHUNK_OVERLAP (0 = off)
+      min-chunk-size: 200
+      min-chunk-to-embed: 50
+      max-num-chunks: 8192
+      keep-separator: true
+    # Story 4: retrieve top-n candidates, rerank down to top-k with the local LLM (model pinned in .env)
+    rerank:
+      enabled: ${APP_RAG_RERANK_ENABLED:true}
+      top-n: 20
+      max-passage-chars: 600
+    # Story 2: sources fetched by POST /api/ingestion/internet. type = web | pdf | repo (GitHub docs folder).
+    # The last entry is broken on purpose: it demonstrates that one failed source does not stop the batch.
+    internet:
+      timeout-seconds: 20
+      user-agent: "IAPC-RAG-ingestion/1.0 (student project)"
+      repo-max-files: 3
+      sources:
+        - type: web
+          url: https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html
+        - type: pdf
+          url: https://arxiv.org/pdf/1706.03762
+        - type: repo
+          url: https://github.com/ollama/ollama
+          path: docs
+        - type: web
+          url: https://this-host-does-not-exist.invalid/page
+    pdf:
+      mode: page
+      path: ${APP_RAG_PDF_PATH:file:./local_rag_pdfs/*.pdf}
+      watch-enabled: true
+      pages-per-document: 1
+      left-alignment: true
+      number-of-top-text-lines-to-delete: 0
+      number-of-bottom-text-lines-to-delete: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    root: INFO
+    com.example: INFO
+    org.springframework.ai: INFO
