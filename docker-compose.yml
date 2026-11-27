@@ -1,0 +1,137 @@
+name: iapc
+
+services:
+  # 1. Vector database
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: iapc-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"   # REST API + dashboard (http://localhost:6333/dashboard)
+    expose:
+      - "6334"        # gRPC, used by Spring AI inside the network only
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - iapc-net
+
+  # 2. Service discovery
+  eureka-server:
+    image: iapc-eureka-server:latest
+    container_name: iapc-eureka-server
+    build:
+      context: ./eureka-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"   # dashboard (http://localhost:8761)
+    healthcheck:
+      # bash-only check (no curl needed in the image): is the port accepting connections?
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/8761' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    networks:
+      - iapc-net
+
+  # 3. RAG backend: ingestion + claim verification (Spring Boot + Spring AI, Qdrant, local Ollama)
+  backend:
+    image: iapc-backend:latest
+    container_name: iapc-backend
+    build:
+      context: ./backend
+    restart: unless-stopped
+    expose:
+      - "8081"        # reachable only through nginx (or from inside the network)
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      - SPRING_APPLICATION_NAME=rag-backend
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - SPRING_AI_VECTORSTORE_QDRANT_HOST=qdrant
+      - SPRING_AI_VECTORSTORE_QDRANT_PORT=6334
+      - SPRING_AI_VECTORSTORE_QDRANT_COLLECTION=${QDRANT_COLLECTION:-fake_news_rag}
+      - SPRING_AI_OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - OLLAMA_CHAT_MODEL=${OLLAMA_CHAT_MODEL:-llama3.2:3b}
+      - OLLAMA_EMBED_MODEL=${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      - APP_RAG_PDF_PATH=file:/app/pdfs/*.pdf
+      - APP_RAG_QDRANT_REST_URL=http://qdrant:6333
+      - APP_RAG_CHUNK_SIZE=${CHUNK_SIZE:-600}
+      - APP_RAG_CHUNK_OVERLAP=${CHUNK_OVERLAP:-100}
+      - APP_RAG_RERANK_ENABLED=${RERANK_ENABLED:-true}
+    volumes:
+      # External resources: drop a PDF in this folder and only the new one gets ingested.
+      - ./local_rag_pdfs:/app/pdfs:ro
+      - backend_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      # bash-only HTTP check: GET /api/health and look for "UP" in the answer
+      test:
+        - CMD-SHELL
+        - |
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081; printf "GET /api/health HTTP/1.0\r\n\r\n" >&3; grep -q UP <&3'
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    networks:
+      - iapc-net
+
+  # 4. Reverse proxy: single entry point for the services on the network
+  nginx:
+    image: iapc-nginx:latest
+    container_name: iapc-nginx
+    build:
+      context: ./nginx
+    restart: unless-stopped
+    ports:
+      - "8088:80"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - iapc-net
+
+  # 5. Terminal client (no UI). Interactive, so it is started on demand:
+  #      docker compose run --rm frontend
+  #      docker compose run --rm frontend verify "your claim here"
+  frontend:
+    image: iapc-frontend:latest
+    container_name: iapc-frontend
+    build:
+      context: ./frontend
+    profiles: ["cli"]
+    stdin_open: true
+    tty: true
+    depends_on:
+      nginx:
+        condition: service_healthy
+    environment:
+      - BACKEND_URL=http://nginx:80/api
+      - EUREKA_URL=http://nginx:80/eureka/apps
+    networks:
+      - iapc-net
+
+networks:
+  iapc-net:
+    driver: bridge
+
+volumes:
+  qdrant_data:
+  backend_data:

@@ -1,0 +1,18 @@
+# Old lab copy (contains a lab DB password in tracked files) - not part of this project
+/IAPC/
+
+# Local data / build output
+backend/docker/
+backend/data/
+data/
+target/
+*.log
+.idea/
+.vscode/
+
+# Local secrets, never commit
+.env.local
+*.pem
+*.key
+
+backend/_to_delete/
