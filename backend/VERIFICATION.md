@@ -3,7 +3,7 @@
 Fill this in while demonstrating to the product owner (commands: demo script in the root README).
 Nothing here has been filled in automatically.
 
-Date: ____  Presenter: ____  Embedding model: ____  Chunk size / overlap: ____ / ____  Chat + rerank model (digest from `ollama list`): ____
+Date: ____  Presenter: ____  Embedding model: ____  Chunk size / overlap: ____ / ____  Chat model / reranker model (digests from `ollama list`): ____ / ____
 
 ## Automated tests
 
@@ -28,7 +28,7 @@ Date: ____  Presenter: ____  Embedding model: ____  Chunk size / overlap: ____ /
 | 11 | S3 | No filter | `search "x"` | normal results | |
 | 12 | S3 | Postman collection | import `postman/iapc-rag.postman_collection.json`, run | all tests pass | |
 | 13 | S4 | Rerank vs no rerank | `eval` | MRR / recall improve | see below |
-| 14 | S4 | Reranker failure | stop Ollama chat model mid-query or set a bad model | original order, warning logged | |
+| 14 | S4 | Reranker failure | set `RERANKER_MODEL` to a model that is not pulled and restart the backend | original order, warning logged | |
 
 ## Reranker measurement (`eval -k 5`, from the golden set)
 

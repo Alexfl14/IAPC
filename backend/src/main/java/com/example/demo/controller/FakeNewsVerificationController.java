@@ -24,6 +24,7 @@ import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -145,6 +146,25 @@ public class FakeNewsVerificationController {
         source.setPath(body.get("path"));
         log.info("Internet ingestion of {} {} requested via API.", source.getType(), source.getUrl());
         return ResponseEntity.ok(internetService.ingest(List.of(source)));
+    }
+
+    /** Internet: several ad-hoc sources as one batch, body {"sources": [{"type": "web|pdf|repo", "url": "...", "path": "docs"}]}. */
+    @PostMapping("/ingestion/sources")
+    public ResponseEntity<?> ingestSources(@RequestBody(required = false) Map<String, List<Map<String, String>>> body) {
+        List<Map<String, String>> items = body == null ? null : body.get("sources");
+        if (items == null || items.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "The 'sources' list is missing or empty."));
+        }
+        List<RagConfigData.Source> sources = new ArrayList<>();
+        for (Map<String, String> item : items) {
+            RagConfigData.Source source = new RagConfigData.Source();
+            source.setType(item.get("type"));
+            source.setUrl(item.get("url"));
+            source.setPath(item.get("path"));
+            sources.add(source);
+        }
+        log.info("Internet ingestion of {} source(s) requested via API.", sources.size());
+        return ResponseEntity.ok(internetService.ingest(sources));
     }
 
     @GetMapping("/ingestion/documents")

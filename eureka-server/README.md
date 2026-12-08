@@ -27,3 +27,4 @@ cd eureka-server
 
 The backend registers with Eureka through the `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` environment variable.
 The Docker Compose network uses `http://eureka-server:8761/eureka/`.
+The backend registers as `rag-backend`: check it on the dashboard, or through nginx at `http://localhost:8088/eureka/apps`.

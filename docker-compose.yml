@@ -67,6 +67,7 @@ services:
       - APP_RAG_CHUNK_SIZE=${CHUNK_SIZE:-600}
       - APP_RAG_CHUNK_OVERLAP=${CHUNK_OVERLAP:-100}
       - APP_RAG_RERANK_ENABLED=${RERANK_ENABLED:-true}
+      - APP_RAG_RERANK_MODEL=${RERANKER_MODEL:-dengcao/Qwen3-Reranker-0.6B:F16}
     volumes:
       # External resources: drop a PDF in this folder and only the new one gets ingested.
       - ./local_rag_pdfs:/app/pdfs:ro

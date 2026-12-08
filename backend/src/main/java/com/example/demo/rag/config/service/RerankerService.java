@@ -5,51 +5,36 @@ import com.example.demo.rag.config.exception.RagException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
- * Story 4, Task 1: reranker. The local Ollama chat model rates each candidate passage from 0 to 10 for the
- * question, and the candidates are sorted by that score (ties keep the vector-search order).
- * The model is the pinned chat model from .env (OLLAMA_CHAT_MODEL, a full tag such as llama3.2:3b).
+ * Story 4, Task 1: reranker. A Qwen3-Reranker model (served by Ollama, see {@link OllamaRerankScorer}) scores each
+ * candidate passage for the question, and the candidates are sorted by that score (ties keep the vector-search order).
+ * The model is pinned in .env (RERANKER_MODEL, a full tag such as dengcao/Qwen3-Reranker-0.6B:F16).
  * If anything fails, the original order is kept.
  */
 @Service
 public class RerankerService {
     private static final Logger log = LoggerFactory.getLogger(RerankerService.class);
-    private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d+)?");
 
-    private static final String SYSTEM = """
-            You are a relevance judge for a search system.
-            You get a QUESTION and a PASSAGE. Rate how useful the passage is for answering the question,
-            from 0 (unrelated) to 10 (directly answers it).
-            Reply with ONLY the number, nothing else.
-            """;
-
-    private final BiFunction<String, String, String> llm;
+    private final BiFunction<String, String, Double> scorer;
     private final RagConfigData config;
     private final String model;
 
     @Autowired
-    public RerankerService(@Qualifier("generalChatClient") ChatClient chatClient,
-                           RagConfigData config,
-                           @Value("${spring.ai.ollama.chat.options.model}") String model) {
-        this((system, user) -> chatClient.prompt().system(system).user(user).call().content(), config, model);
+    public RerankerService(OllamaRerankScorer ollama, RagConfigData config) {
+        this(ollama::score, config, config.getRerank().getModel());
     }
 
-    /** For tests: the model call is a plain function. */
-    public RerankerService(BiFunction<String, String, String> llm, RagConfigData config, String model) {
-        this.llm = llm;
+    /** For tests: the scoring call is a plain function (query, passage) -> relevance, higher = more relevant. */
+    public RerankerService(BiFunction<String, String, Double> scorer, RagConfigData config, String model) {
+        this.scorer = scorer;
         this.config = config;
         this.model = model;
     }
@@ -89,15 +74,11 @@ public class RerankerService {
         if (text.length() > max) {
             text = text.substring(0, max);
         }
-        String answer = llm.apply(SYSTEM, "QUESTION: " + query + "\n\nPASSAGE:\n" + text);
-        if (answer == null) {
-            throw new RagException("The reranker model returned no answer.");
+        Double score = scorer.apply(query, text);
+        if (score == null) {
+            throw new RagException("The reranker returned no score.");
         }
-        Matcher m = NUMBER.matcher(answer);
-        if (!m.find()) {
-            return 0; // an unreadable answer for one passage just ranks it last
-        }
-        return Math.max(0, Math.min(10, Double.parseDouble(m.group())));
+        return score;
     }
 
     private record Scored(Document doc, double score, int position) {}

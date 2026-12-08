@@ -5,11 +5,12 @@ import com.example.demo.rag.config.data.RagConfigData;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Story 4, Task 1: reranker. The model call is a plain function here. */
+/** Story 4, Task 1: reranker. The scoring call is a plain function here. */
 class RerankerServiceTest {
 
     private static Document doc(String id, String text) {
@@ -25,7 +26,7 @@ class RerankerServiceTest {
     @Test
     void reordersByScoreAndKeepsTopK() {
         RerankerService reranker = new RerankerService(
-                (system, user) -> user.contains("answers the question") ? "10" : user.contains("RELEVANT") ? "6" : "Score: 1",
+                (query, passage) -> passage.contains("answers the question") ? 0.9 : passage.contains("RELEVANT") ? 0.6 : 0.1,
                 new RagConfigData(), "test-model");
 
         List<Document> result = reranker.rerank("question", candidates, 2);
@@ -35,7 +36,7 @@ class RerankerServiceTest {
 
     @Test
     void tiesKeepTheOriginalVectorOrder() {
-        RerankerService reranker = new RerankerService((system, user) -> "5", new RagConfigData(), "test-model");
+        RerankerService reranker = new RerankerService((query, passage) -> 0.5, new RagConfigData(), "test-model");
 
         List<Document> result = reranker.rerank("question", candidates, 3);
 
@@ -43,18 +44,24 @@ class RerankerServiceTest {
     }
 
     @Test
-    void unreadableAnswerForOnePassageJustRanksItLast() {
-        RerankerService reranker = new RerankerService(
-                (system, user) -> user.contains("answers the question") ? "no idea" : "4", new RagConfigData(), "test-model");
+    void passagesAreCutToTheConfiguredLengthBeforeScoring() {
+        RagConfigData config = new RagConfigData();
+        config.getRerank().setMaxPassageChars(10);
+        List<Integer> lengths = new ArrayList<>();
+        RerankerService reranker = new RerankerService((query, passage) -> {
+            lengths.add(passage.length());
+            return 0.5;
+        }, config, "test-model");
 
-        List<Document> result = reranker.rerank("question", candidates, 4);
+        reranker.rerank("question", candidates, 2);
 
-        assertEquals("c", result.get(3).getId());
+        assertEquals(candidates.size(), lengths.size());
+        assertTrue(lengths.stream().allMatch(l -> l <= 10));
     }
 
     @Test
     void ifTheModelFailsTheOriginalOrderIsKept() {
-        RerankerService reranker = new RerankerService((system, user) -> {
+        RerankerService reranker = new RerankerService((query, passage) -> {
             throw new IllegalStateException("Ollama is down");
         }, new RagConfigData(), "test-model");
 

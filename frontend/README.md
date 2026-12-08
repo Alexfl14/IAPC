@@ -45,13 +45,12 @@ The container sends requests to `http://nginx:80/api`. This is configured by the
 | # | Entry |
 |---|---|
 | 1 | Ingest PDF folder |
-| 2 | Ingest configured internet sources |
+| 2 | Ingest internet sources: you enter type + URL one by one, an empty type starts the batch (the `internet` command runs the configured ones instead) |
 | 3 | Ingest one URL |
 | 4 | List documents |
 | 5 | Sample 20 random chunks |
-| 6 | Search with filters |
-| 7 | Verify a claim |
-| 8 | Evaluate the reranker |
+| 6 | Verify a claim |
+| 7 | Evaluate the reranker |
 | 0 | Exit |
 
 ## Commands

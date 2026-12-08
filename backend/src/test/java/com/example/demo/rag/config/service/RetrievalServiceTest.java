@@ -38,13 +38,13 @@ class RetrievalServiceTest {
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(twenty);
     }
 
-    private RetrievalService serviceWith(java.util.function.BiFunction<String, String, String> llm) {
-        return new RetrievalService(vectorStore, new RerankerService(llm, config, "test-model"), config);
+    private RetrievalService serviceWith(java.util.function.BiFunction<String, String, Double> scorer) {
+        return new RetrievalService(vectorStore, new RerankerService(scorer, config, "test-model"), config);
     }
 
     @Test
     void nullFilterFallsThroughToTheStandardSearch() {
-        serviceWith((s, u) -> "5").retrieve("q", 5, 0.3, null, false);
+        serviceWith((q, p) -> 0.5).retrieve("q", 5, 0.3, null, false);
 
         ArgumentCaptor<SearchRequest> request = ArgumentCaptor.forClass(SearchRequest.class);
         verify(vectorStore).similaritySearch(request.capture());
@@ -55,7 +55,7 @@ class RetrievalServiceTest {
     void validatedFilterIsPassedToTheVectorStore() {
         Filter.Expression filter = SearchFilter.toExpression(SearchFilter.parse(List.of("doc_id:eq:alpha"), null));
 
-        serviceWith((s, u) -> "5").retrieve("q", 5, 0.3, filter, false);
+        serviceWith((q, p) -> 0.5).retrieve("q", 5, 0.3, filter, false);
 
         ArgumentCaptor<SearchRequest> request = ArgumentCaptor.forClass(SearchRequest.class);
         verify(vectorStore).similaritySearch(request.capture());
@@ -65,7 +65,7 @@ class RetrievalServiceTest {
     @Test
     void retrievesWideTopNAndRerankedDownToTopK() {
         // The model rates the LAST candidate highest, so reranking must pull it to the front.
-        RetrievalService service = serviceWith((s, u) -> u.contains("passage 19") ? "10" : "1");
+        RetrievalService service = serviceWith((q, p) -> p.contains("passage 19") ? 1.0 : 0.1);
 
         List<Document> result = service.retrieve("q", 5, 0.3, null, true);
 
@@ -78,7 +78,7 @@ class RetrievalServiceTest {
 
     @Test
     void rerankerFailureKeepsTheVectorOrder() {
-        RetrievalService service = serviceWith((s, u) -> {
+        RetrievalService service = serviceWith((q, p) -> {
             throw new IllegalStateException("model unavailable");
         });
 
@@ -90,7 +90,7 @@ class RetrievalServiceTest {
     @Test
     void rerankCanBeSwitchedOff() {
         config.getRerank().setEnabled(false);
-        RetrievalService service = serviceWith((s, u) -> "10");
+        RetrievalService service = serviceWith((q, p) -> 1.0);
 
         List<Document> result = service.retrieve("q", 5, 0.3, null, true);
 

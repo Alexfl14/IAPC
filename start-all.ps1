@@ -36,7 +36,7 @@ $envFile = Join-Path $PSScriptRoot '.env'
 $models = @()
 if (Test-Path -LiteralPath $envFile) {
     foreach ($line in Get-Content -LiteralPath $envFile) {
-        if ($line -match '^\s*OLLAMA_(CHAT|EMBED)_MODEL\s*=\s*(\S+)') { $models += $Matches[2] }
+        if ($line -match '^\s*(OLLAMA_(CHAT|EMBED)_MODEL|RERANKER_MODEL)\s*=\s*(\S+)') { $models += $Matches[3] }
     }
 }
 if ($models.Count -eq 0) { $models = @('llama3.2:latest', 'nomic-embed-text') }

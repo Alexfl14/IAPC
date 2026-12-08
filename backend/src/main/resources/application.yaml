@@ -44,11 +44,12 @@ app:
       min-chunk-to-embed: 50
       max-num-chunks: 8192
       keep-separator: true
-    # Story 4: retrieve top-n candidates, rerank down to top-k with the local LLM (model pinned in .env)
+    # Story 4: retrieve top-n candidates, rerank down to top-k with a Qwen3-Reranker model served by Ollama (pinned in .env)
     rerank:
       enabled: ${APP_RAG_RERANK_ENABLED:true}
       top-n: 20
       max-passage-chars: 600
+      model: ${APP_RAG_RERANK_MODEL:dengcao/Qwen3-Reranker-0.6B:F16}
     # Story 2: sources fetched by POST /api/ingestion/internet. type = web | pdf | repo (GitHub docs folder).
     # The last entry is broken on purpose: it demonstrates that one failed source does not stop the batch.
     internet:

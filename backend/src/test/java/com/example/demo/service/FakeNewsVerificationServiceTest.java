@@ -18,7 +18,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** The language model is never called here (the chat client is null): an empty index must answer UNVERIFIABLE. */
 class FakeNewsVerificationServiceTest {
 
     @Test
@@ -27,7 +26,7 @@ class FakeNewsVerificationServiceTest {
         RagConfigData config = new RagConfigData();
         config.getRerank().setEnabled(false);
         RetrievalService retrieval = new RetrievalService(empty,
-                new RerankerService((s, u) -> "5", config, "test-model"), config);
+                new RerankerService((q, p) -> 0.5, config, "test-model"), config);
 
         VerificationResponse response = new FakeNewsVerificationService(retrieval, null, config)
                 .verifyClaim("The committee reviews the procedure.");

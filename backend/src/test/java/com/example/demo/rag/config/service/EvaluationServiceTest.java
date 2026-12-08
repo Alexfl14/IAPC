@@ -50,7 +50,7 @@ class EvaluationServiceTest {
             }
             return candidates;
         });
-        RerankerService perfect = new RerankerService((s, u) -> "10", new RagConfigData(), "test-model") {
+        RerankerService perfect = new RerankerService((q, p) -> 1.0, new RagConfigData(), "test-model") {
             @Override
             public List<Document> rerank(String query, List<Document> candidates, int topK) {
                 String expected = expectedByQuestion.get(query);

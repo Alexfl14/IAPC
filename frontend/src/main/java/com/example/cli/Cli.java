@@ -151,8 +151,49 @@ public final class Cli {
     // ------------------------------------------------------------ Story 2: internet
 
     private static int internet() {
-        System.out.println("\n" + DIM + "Fetching the configured sources (a failed source does not stop the rest)..." + RESET);
+        System.out.println("\n" + DIM + "Fetching the configured sources..." + RESET);
         JsonNode res = api.post("/ingestion/internet", Map.of(), 3600);
+        if (Api.isError(res)) {
+            return showError(res);
+        }
+        return printBatch(res);
+    }
+
+    /** Menu 2: asks for the sources one by one, then fetches them all as one batch. */
+    private static int internetInteractive() {
+        System.out.println(DIM + "Enter the sources one by one. Type: web, pdf or repo. Empty type = start indexing." + RESET);
+        List<Map<String, String>> sources = new ArrayList<>();
+        while (true) {
+            String type = ask("source " + (sources.size() + 1) + " type (web/pdf/repo, Enter = start)").toLowerCase();
+            if (type.isEmpty()) {
+                break;
+            }
+            if (!List.of("web", "pdf", "repo").contains(type)) {
+                System.out.println(YELLOW + "Type must be web, pdf or repo." + RESET);
+                continue;
+            }
+            String url = ask("url");
+            if (url.isEmpty()) {
+                System.out.println(YELLOW + "Empty URL, source skipped." + RESET);
+                continue;
+            }
+            Map<String, String> source = new HashMap<>();
+            source.put("type", type);
+            source.put("url", url);
+            if (type.equals("repo")) {
+                String path = ask("folder with docs (Enter = whole repo, first files only)");
+                if (!path.isEmpty()) {
+                    source.put("path", path);
+                }
+            }
+            sources.add(source);
+        }
+        if (sources.isEmpty()) {
+            System.out.println(YELLOW + "No sources entered, nothing to index." + RESET);
+            return 1;
+        }
+        System.out.println("\n" + DIM + "Fetching " + sources.size() + " source(s) (a failed source does not stop the rest)..." + RESET);
+        JsonNode res = api.post("/ingestion/sources", Map.of("sources", sources), 3600);
         if (Api.isError(res)) {
             return showError(res);
         }
@@ -362,41 +403,29 @@ public final class Cli {
             System.out.println("\n" + BOLD + "MENU" + RESET);
             String[] items = {
                     "Ingest the local PDF folder",
-                    "Ingest the configured internet sources (web page, remote PDF, repo docs)",
+                    "Ingest internet sources (you enter them: web page, remote PDF, repo docs)",
                     "Ingest one URL",
                     "List indexed documents",
                     "Sample 20 random chunks (text quality check)",
-                    "Search with metadata filters",
                     "Verify a claim",
                     "Evaluate the reranker on the golden set"};
             for (int i = 0; i < items.length; i++) {
                 System.out.println("  " + CYAN + "[" + (i + 1) + "]" + RESET + " " + items[i]);
             }
             System.out.println("  " + CYAN + "[0]" + RESET + " Exit");
-            String choice = prompt("\nChoose [0-8]");
+            String choice = prompt("\nChoose [0-7]");
             if (choice == null) {
                 System.out.println();
                 return 0;
             }
             switch (choice.trim()) {
                 case "1" -> pdfs();
-                case "2" -> internet();
+                case "2" -> internetInteractive();
                 case "3" -> url(ask("type (web/pdf/repo)"), ask("url"), ask("folder with docs (repo only, Enter to skip)"));
                 case "4" -> docs();
                 case "5" -> sample(20, null);
-                case "6" -> {
-                    String text = ask("search text");
-                    List<String> filters = new ArrayList<>();
-                    String logic = askFilters(filters);
-                    search(text, filters, logic, !ask("rerank? (Y/n)").equalsIgnoreCase("n"));
-                }
-                case "7" -> {
-                    String claim = ask("claim");
-                    List<String> filters = new ArrayList<>();
-                    String logic = askFilters(filters);
-                    verify(claim, filters, logic, !ask("rerank? (Y/n)").equalsIgnoreCase("n"));
-                }
-                case "8" -> eval(5);
+                case "6" -> verify(ask("claim"), List.of(), null, true); // reranking follows RERANK_ENABLED in .env
+                case "7" -> eval(5);
                 case "0", "q", "quit", "exit" -> {
                     System.out.println(GREEN + "Bye!" + RESET);
                     return 0;
@@ -406,21 +435,4 @@ public final class Cli {
         }
     }
 
-    /** Fills {@code filters} from the user; returns the logic (null = default AND). */
-    private static String askFilters(List<String> filters) {
-        System.out.println(DIM + "Filters: field:operator:value, one per line, empty line to finish. "
-                + "Fields: doc_id, source, source_url, checksum, version, page, chunk_index." + RESET);
-        while (true) {
-            String line = ask("filter");
-            if (line.isEmpty()) {
-                break;
-            }
-            filters.add(line);
-        }
-        if (filters.size() < 2) {
-            return null;
-        }
-        String logic = ask("logic (and/or, Enter = and)");
-        return logic.isEmpty() ? null : logic;
-    }
 }
