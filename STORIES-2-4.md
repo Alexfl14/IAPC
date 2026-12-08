@@ -48,8 +48,7 @@ Example: `GET /api/search?query=results&filter=doc_id:eq:alpha&filter=page:lte:5
 | `version`, `page`, `chunk_index` | whole number | `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` |
 
 Limits: at most 10 conditions, 50 values per `in`, 500 characters per value. `logic` applies to all conditions of the request
-(no nesting). `/api/verify` accepts the same parameters. Note: the old `POST /api/internal-qa/ask?filter=` endpoint is a legacy
-lab endpoint that hands a raw string to the vector store; it is **not** covered by this story (see "Left as it is" below).
+(no nesting). `/api/verify` accepts the same parameters. The old lab endpoint that took a raw filter string was removed, so every filter goes through the whitelist.
 
 ---
 
@@ -93,9 +92,8 @@ Run: `cd backend; .\mvnw.cmd test` (JDK 25), and again after every change.
 ## Left as it is (not part of these stories)
 
 Eureka server and registration, nginx gateway, Docker Compose stack, claim verification with verdicts (`/api/verify`, prompt scoped to scientific papers), free Q&A
-(`/api/chat`), the PDF folder watcher and poller, start-all / stop-all scripts, the legacy controllers
-(`AiController`, `OllamaChatController`, `InternalQAController`, `DocumentChatController`) and old lab leftovers
-(`backend/docker`, `backend/additional`, `requests.http`, logs, the nested `IAPC/` copy).
+(`/api/chat`), the PDF folder watcher and poller, and the start-all / stop-all scripts. The old lab controllers and leftovers
+(`InternalQAController`, `backend/docker`, `requests.http`, logs, the nested `IAPC/` copy) were removed.
 Code of removed features (manifest, delete, reconcile, re-index) was moved to `backend/_to_delete/`; delete that folder when you are sure.
 
 ## Known limits

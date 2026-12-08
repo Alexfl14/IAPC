@@ -45,8 +45,7 @@ Filter syntax and fields: [../STORIES-2-4.md](../STORIES-2-4.md). Requests to tr
 | `rag/config/service/QdrantAdminClient`, `IndexInspectionService` | existing-chunk lookup, document list, sampling |
 | `rag/config/service/PdfWatcherService` | watches the PDF folder |
 
-The remaining controllers (`AiController`, `OllamaChatController`, `InternalQAController`, `DocumentChatController`) are old
-lab leftovers and not part of the stories.
+The old lab controllers were removed: `FakeNewsVerificationController` is the only controller.
 
 ## Configuration
 
